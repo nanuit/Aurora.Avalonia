@@ -15,7 +15,7 @@ using Avalonia.Threading;
 namespace Aurora.Avalonia.Controls
 {
     /// <summary>
-    /// Shows a text of any size, only the visible lines are read. Text can be selected with the mouse.
+    /// Shows a text of any size, only the visible lines are read. Text can be selected with the mouse, a finger scrolls.
     /// The scroll bars are not part of the control, they use <see cref="FirstLine"/> and <see cref="HorizontalOffset"/>.
     /// </summary>
     public class LineView : Control
@@ -28,6 +28,12 @@ namespace Aurora.Avalonia.Controls
 
         private const double c_Margin = 6;
         private const int c_WheelLines = 3;
+        private const int c_TouchInterval = 16;
+        // share of the speed that is left after each interval, and the speed that is no movement any more
+        private const double c_TouchFriction = 0.96;
+        private const double c_TouchMinimum = 0.03;
+        // a tap is never completely without a movement
+        private const double c_TapMovement = 8;
 
         private readonly Dictionary<long, TextLayout> m_Layouts = new Dictionary<long, TextLayout>();
         private readonly DispatcherTimer m_SelectionTimer;
@@ -42,6 +48,15 @@ namespace Aurora.Avalonia.Controls
         private TextPosition m_Caret;
         private bool m_IsSelecting;
         private Point m_Mouse;
+        // a finger moves the text continuously: hidden part of the first row
+        private double m_Pixels;
+        private bool m_IsTouching;
+        private bool m_IsDoubleTap;
+        private double m_TouchLength;
+        private Point m_Touch;
+        private long m_TouchTime;
+        private Vector m_Speed;
+        private readonly DispatcherTimer m_TouchTimer;
 
         static LineView()
         {
@@ -55,6 +70,8 @@ namespace Aurora.Avalonia.Controls
             // the mouse is outside while text is selected
             m_SelectionTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Input, (_, _) => SelectToMouse());
             m_SelectionTimer.Stop();
+            m_TouchTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(c_TouchInterval), DispatcherPriority.Render, (_, _) => ContinueTouch());
+            m_TouchTimer.Stop();
         }
 
         #region Properties
@@ -78,6 +95,8 @@ namespace Aurora.Avalonia.Controls
                 m_FirstLine = 0;
                 m_FirstRow = 0;
                 m_HorizontalOffset = 0;
+                m_Pixels = 0;
+                m_TouchTimer.Stop();
                 m_Anchor = m_Caret = default;
                 Reset();
             }
@@ -93,6 +112,7 @@ namespace Aurora.Avalonia.Controls
                     return;
                 m_FirstLine = Math.Max(0, value);
                 m_FirstRow = 0;
+                m_Pixels = 0;
                 Update();
             }
         }
@@ -140,6 +160,7 @@ namespace Aurora.Avalonia.Controls
         {
             m_Anchor = new TextPosition(line, column);
             m_Caret = new TextPosition(line, column + length);
+            m_Pixels = 0;
             if (line < m_FirstLine || line >= m_FirstLine + VisibleRows - 1 || IsWrapping)
             {
                 m_FirstLine = Math.Max(0, line - VisibleRows / 3);
@@ -201,6 +222,26 @@ namespace Aurora.Avalonia.Controls
                 m_FirstRow = position.Column;
             }
             Update();
+        }
+
+        /// <summary>moves the visible area continuously</summary>
+        /// <param name="pixels">positive: towards the end of the text</param>
+        public void ScrollPixels(double pixels)
+        {
+            if (m_Source == null)
+                return;
+            m_Pixels += pixels;
+            long rows = (long)Math.Floor(m_Pixels / RowHeight);
+            m_Pixels -= rows * RowHeight;
+            TextPosition first = new TextPosition(m_FirstLine, m_FirstRow);
+            bool isBeforeStart = rows < 0 && MoveRows(first, rows) == default && first < MoveRows(default, -rows);
+            ScrollRows(rows);
+            // nothing is hidden at the beginning and at the end
+            if (isBeforeStart || !(new TextPosition(m_FirstLine, m_FirstRow) < GetEnd()))
+            {
+                m_Pixels = 0;
+                m_Speed = default;
+            }
         }
         #endregion
         #region Layout
@@ -307,7 +348,7 @@ namespace Aurora.Avalonia.Controls
                 return;
             TextPosition start = Min(m_Anchor, m_Caret);
             TextPosition end = start == m_Anchor ? m_Caret : m_Anchor;
-            double y = -m_FirstRow * RowHeight;
+            double y = -m_FirstRow * RowHeight - m_Pixels;
             double width = m_ContentWidth;
             for (long line = m_FirstLine; line < m_Source.Count && y < Bounds.Height; line++)
             {
@@ -341,7 +382,7 @@ namespace Aurora.Avalonia.Controls
             long count = m_Source?.Count ?? 0;
             if (count == 0)
                 return default;
-            double y = -m_FirstRow * RowHeight;
+            double y = -m_FirstRow * RowHeight - m_Pixels;
             for (long line = m_FirstLine; line < count; line++)
             {
                 double height = GetRows(line) * RowHeight;
@@ -361,6 +402,20 @@ namespace Aurora.Avalonia.Controls
             base.OnPointerPressed(e);
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
                 return;
+            if (e.Pointer.Type == PointerType.Touch)
+            {
+                m_TouchTimer.Stop();
+                // the second swipe of two quick ones looks like a double tap: decided when the finger is lifted
+                m_IsDoubleTap = e.ClickCount == 2;
+                m_TouchLength = 0;
+                m_IsTouching = true;
+                m_Touch = e.GetPosition(this);
+                m_TouchTime = Environment.TickCount64;
+                m_Speed = default;
+                e.Pointer.Capture(this);
+                e.Handled = true;
+                return;
+            }
             Focus();
             m_Mouse = e.GetPosition(this);
             m_Caret = GetPosition(m_Mouse);
@@ -380,6 +435,11 @@ namespace Aurora.Avalonia.Controls
         protected override void OnPointerMoved(PointerEventArgs e)
         {
             base.OnPointerMoved(e);
+            if (m_IsTouching)
+            {
+                MoveTouch(e.GetPosition(this));
+                return;
+            }
             if (!m_IsSelecting)
                 return;
             m_Mouse = e.GetPosition(this);
@@ -388,6 +448,52 @@ namespace Aurora.Avalonia.Controls
             else
                 m_SelectionTimer.Start();
             SelectToMouse();
+        }
+
+        private void MoveTouch(Point position)
+        {
+            Vector moved = m_Touch - position;
+            m_TouchLength += moved.Length;
+            long time = Environment.TickCount64;
+            double elapsed = Math.Max(1, time - m_TouchTime);
+            m_Touch = position;
+            m_TouchTime = time;
+            // the last movements count more
+            m_Speed = m_Speed * 0.4 + moved / elapsed * 0.6;
+            ScrollPixels(moved.Y);
+            if (!IsWrapping)
+                HorizontalOffset += moved.X;
+        }
+
+        private void EndTouch()
+        {
+            if (!m_IsTouching)
+                return;
+            m_IsTouching = false;
+            if (m_TouchLength < c_TapMovement)
+            {
+                m_Anchor = m_Caret = GetPosition(m_Touch);
+                if (m_IsDoubleTap)
+                    SelectWord();
+                InvalidateVisual();
+                return;
+            }
+            // the finger rested at the end: no momentum
+            if (Environment.TickCount64 - m_TouchTime < 60 && m_Speed.Length > c_TouchMinimum)
+                m_TouchTimer.Start();
+        }
+
+        /// <summary>the text continues to move after the finger was lifted</summary>
+        private void ContinueTouch()
+        {
+            Vector speed = m_Speed;
+            ScrollPixels(speed.Y * c_TouchInterval);
+            if (!IsWrapping)
+                HorizontalOffset += speed.X * c_TouchInterval;
+            // zero: the end was reached
+            m_Speed = m_Speed == default ? default : speed * c_TouchFriction;
+            if (m_Speed.Length < c_TouchMinimum)
+                m_TouchTimer.Stop();
         }
 
         private void SelectToMouse()
@@ -422,12 +528,14 @@ namespace Aurora.Avalonia.Controls
         protected override void OnPointerReleased(PointerReleasedEventArgs e)
         {
             base.OnPointerReleased(e);
+            EndTouch();
             EndSelecting();
         }
 
         protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
         {
             base.OnPointerCaptureLost(e);
+            EndTouch();
             EndSelecting();
         }
 

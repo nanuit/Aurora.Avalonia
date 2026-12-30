@@ -123,7 +123,7 @@ string text = view.GetSelectedText();
 | `Refresh()` | to be called when the source knows more lines |
 | `FirstLine`, `LastFirstLine` | first visible line and its largest useful value, for a vertical scroll bar |
 | `HorizontalOffset`, `ContentWidth`, `ViewportWidth` | the same for a horizontal scroll bar; `ContentWidth` is the widest line shown so far |
-| `VisibleRows`, `ScrollRows(rows)` | number of visible rows, moves the text |
+| `VisibleRows`, `ScrollRows(rows)`, `ScrollPixels(pixels)` | number of visible rows, moves the text by rows or continuously |
 | `ScrollChanged` | position, size or content has changed |
 | `IsWrapping` | long lines continue in the next row |
 | `Select`, `SelectAll`, `HasSelection`, `GetSelectedText(maxLength)` | selection; the text ends after `maxLength` characters (50 million by default) |
@@ -135,6 +135,7 @@ string text = view.GetSelectedText();
 | arrow keys, Page Up, Page Down, Space, Home, End | scroll |
 | mouse wheel, with Shift | scroll vertically, horizontally |
 | drag, Shift+click, double click | select, extend the selection, select a word |
+| a finger, a double tap | scroll with momentum, select a word |
 | Ctrl+A | select everything |
 
 The control has no scroll bars and does not copy to the clipboard: the application adds both with the members above.
