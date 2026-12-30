@@ -6,7 +6,7 @@
 		<AssemblyName>Aurora.Avalonia</AssemblyName>
 		<RootNamespace>Aurora.Avalonia</RootNamespace>
 		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-		<VersionPrefix>1.0.2</VersionPrefix>
+		<VersionPrefix>1.0.3</VersionPrefix>
 		<PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
 		<PackageRequireLicenseAcceptance>False</PackageRequireLicenseAcceptance>
 		<Nullable>enable</Nullable>
@@ -16,7 +16,7 @@
 		<Copyright>Nanuit(c) 2026</Copyright>
 		<PackageIcon>nuget.png</PackageIcon>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
-		<PackageReleaseNotes>first version for net10.0: WindowPlacement, MessageDialog, InputDialog, ListBoxExtensions, BreadcrumbPanel</PackageReleaseNotes>
+		<PackageReleaseNotes>first version for net10.0: WindowPlacement, MessageDialog, InputDialog, ListBoxExtensions, BreadcrumbPanel, LineView</PackageReleaseNotes>
 		<LangVersion>latestmajor</LangVersion>
 		<AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
 	</PropertyGroup>
@@ -30,6 +30,7 @@
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\Aurora.Configs\Aurora.Configs.csproj" />
+		<ProjectReference Include="..\Aurora.IO\Aurora.IO.csproj" />
 	</ItemGroup>
 
 </Project>
