@@ -1,0 +1,13 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Aurora.Avalonia.Dialogs.MessageDialog"
+        SizeToContent="WidthAndHeight" CanResize="False" MinWidth="320" MaxWidth="720" MaxHeight="700"
+        ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="16">
+        <WrapPanel x:Name="ButtonPanel" DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,16,0,0" />
+        <CheckBox x:Name="OptionBox" DockPanel.Dock="Bottom" IsVisible="False" Margin="0,12,0,0" />
+        <ScrollViewer>
+            <SelectableTextBlock x:Name="MessageText" TextWrapping="Wrap" />
+        </ScrollViewer>
+    </DockPanel>
+</Window>
