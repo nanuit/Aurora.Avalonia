@@ -10,16 +10,18 @@ namespace Aurora.Avalonia.Dialogs
     public partial class InputDialog : Window
     {
         /// <summary>for the designer</summary>
-        public InputDialog() : this(string.Empty, string.Empty, string.Empty, "OK", null)
+        public InputDialog() : this(string.Empty, string.Empty, string.Empty, "OK", null, false)
         {
         }
 
-        private InputDialog(string title, string label, string value, string acceptText, int? selectionLength)
+        private InputDialog(string title, string label, string value, string acceptText, int? selectionLength, bool isPassword)
         {
             InitializeComponent();
             Title = title;
             LabelText.Text = label;
             InputBox.Text = value;
+            if (isPassword)
+                InputBox.PasswordChar = '●';
             AcceptButton.Content = acceptText;
             AcceptButton.Click += (_, _) => Close(InputBox.Text ?? string.Empty);
             CancelButton.Click += (_, _) => Close();
@@ -35,10 +37,11 @@ namespace Aurora.Avalonia.Dialogs
         /// shows the dialog and waits for the input
         /// </summary>
         /// <param name="selectionLength">number of characters selected at the beginning, null: everything</param>
+        /// <param name="isPassword">the input is not readable</param>
         /// <returns>null if it was cancelled</returns>
-        public static Task<string?> ShowAsync(Window owner, string title, string label, string value, string acceptText = "OK", int? selectionLength = null)
+        public static Task<string?> ShowAsync(Window owner, string title, string label, string value, string acceptText = "OK", int? selectionLength = null, bool isPassword = false)
         {
-            return new InputDialog(title, label, value, acceptText, selectionLength).ShowDialog<string?>(owner);
+            return new InputDialog(title, label, value, acceptText, selectionLength, isPassword).ShowDialog<string?>(owner);
         }
     }
 }

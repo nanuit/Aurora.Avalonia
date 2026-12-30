@@ -84,7 +84,7 @@ long message. The text can be selected with the mouse, it is no tab stop.
 string? name = await InputDialog.ShowAsync(window, "Rename", "New name", "file.txt", "Rename", selectionLength: 4);
 ```
 
-The result is `null` if it was cancelled and can be an empty text otherwise. `selectionLength` is the number of characters selected at the beginning, here `file` without the extension. Without it the whole text is selected.
+The result is `null` if it was cancelled and can be an empty text otherwise. `selectionLength` is the number of characters selected at the beginning, here `file` without the extension. Without it the whole text is selected. With `isPassword: true` the input is not readable.
 
 ## Breadcrumbs
 
