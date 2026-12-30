@@ -40,11 +40,51 @@ namespace Aurora.Avalonia.Dialogs
                 if (i == defaultButton)
                     Opened += (_, _) => button.Focus(NavigationMethod.Tab);
             }
-            KeyDown += (_, e) =>
-                       {
-                           if (e.Key == Key.Escape)
-                               Close();
-                       };
+            KeyDown += (_, e) => e.Handled = e.KeyModifiers == KeyModifiers.None && HandleKey(e.Key, defaultButton);
+        }
+
+        private bool HandleKey(Key key, int defaultButton)
+        {
+            switch (key)
+            {
+                case Key.Escape:
+                    Close();
+                    return true;
+                case Key.Left:
+                case Key.Up:
+                    MoveFocus(-1, defaultButton);
+                    return true;
+                case Key.Right:
+                case Key.Down:
+                    MoveFocus(1, defaultButton);
+                    return true;
+                // the text itself cannot get the focus with the keyboard
+                case Key.PageUp:
+                    MessageScroller.PageUp();
+                    return true;
+                case Key.PageDown:
+                    MessageScroller.PageDown();
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>the arrow keys go from button to button, after the last one the first one follows</summary>
+        private void MoveFocus(int offset, int defaultButton)
+        {
+            int count = ButtonPanel.Children.Count;
+            if (count == 0)
+                return;
+            int focused = -1;
+            for (int i = 0; i < count; i++)
+            {
+                if (ButtonPanel.Children[i].IsFocused)
+                    focused = i;
+            }
+            // from the check box or the text to the buttons
+            int next = focused < 0 ? System.Math.Max(0, System.Math.Min(defaultButton, count - 1)) : (focused + offset + count) % count;
+            ButtonPanel.Children[next].Focus(NavigationMethod.Directional);
         }
 
         /// <summary>

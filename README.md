@@ -75,6 +75,9 @@ if (result.Button == MessageDialog.NoButton)
 
 `Button` is the index of the button.
 
+Keys: the arrow keys and Tab change the button, Enter executes the one with the focus, Esc closes the dialog, Page Up and Page Down scroll a
+long message. The text can be selected with the mouse, it is no tab stop.
+
 ## Asking for a text
 
 ```csharp
