@@ -7,6 +7,7 @@ General classes for Avalonia applications, the counterpart of Aurora.Wpf for Win
 | `Behaviors.WindowPlacement` | stores position, size and state of a window and restores them (desktop) |
 | `Dialogs.MessageDialog` | shows a message or asks a question with any number of buttons (desktop) |
 | `Dialogs.InputDialog` | asks for a text (desktop) |
+| `Controls.BreadcrumbPanel` | one line of elements, the first ones are replaced by a placeholder if there is not enough space |
 | `Controls.ListBoxExtensions` | gives the keyboard focus to the selected item of a list |
 
 Android has no windows: the classes marked with "desktop" cannot be used there.
